@@ -1,0 +1,22 @@
+GMNFC: software of others
+=========================
+
+1. ExtensionCore and the generated glue code (extensions/ExtensionCore, extensions/GMNFC/source/code_gen, cmake, templates;
+   scripts ExtensionCore_api, ExtensionCore_exports, GMNFC_API), made with YoYo Games' extgen.
+   See the licence of extgen (GM-ExtensionGenerator) at github.com/YoYoGames.
+
+2. The system's own NFC software. NOT in this repository and not shipped by it; the extension uses what the system has:
+   Android's NFC classes, Apple's Core NFC and PCSC frameworks, Windows' winscard, the browser's Web NFC, and on Linux
+   pcsc-lite (libpcsclite.so.1, BSD licence, https://pcsclite.apdu.fr), which is loaded when it is there.
+
+The NDEF format, the Type 2 tag layout and the PC/SC commands were written for this extension from the public
+specifications and NXP's data sheet for NTAG213/215/216. No code or text of theirs is in here.
+
+For tests only, not in this repository: vsmartcard's virtual reader (GPL-3, https://github.com/frankmorgner/vsmartcard).
+
+Names
+-----
+NTAG, MIFARE, MIFARE Ultralight, MIFARE Classic and DESFire are trademarks of NXP B.V.; FeliCa of Sony; iPhone and Core NFC of
+Apple; Android and Chrome of Google. They are used only to say what the extension works with. The N-Mark is a trademark of
+the NFC Forum: it is not used here, and you need the NFC Forum's licence to put it on your own figures or in your game.
+GMNFC is not made, endorsed or supported by any of them.

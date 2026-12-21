@@ -1,0 +1,48 @@
+[gml_api]
+module GMNFC;
+
+// The thin native layer of GMNFC. These functions are private: games call the public ones (nfc_*) in the script
+// GMNFC_functions, which adds the argument checks, the NDEF format, the tags' memory layout and the pretend reader.
+//   Android  AndroidSource/Java/GMNFC.java (NfcAdapter reader mode)
+//   iOS      src/ios/GMNFC_ios.mm (Core NFC)
+//   desktop  src/native (PC/SC readers)
+//   HTML5    GMNFC.js, written by hand: extgen has no web target
+//
+// Everything that happens reaches the one listener as JSON text:
+//   {"what":"tag","tag":1,"uid":"04a1..","kind":2,"ndef":"ndef|blank|none","capacity":137,"writable":true,"can_lock":true,
+//    "pages":true,"has_data":false,"data":"","error":0,"message":""}
+//   {"what":"lost","tag":1}   {"what":"refused"}   {"what":"stopped","error":-17,"message":""}
+//   {"what":"state","enabled":true,"message":""}   {"what":"launch", ...like tag, "data": base64 }
+//   {"what":"answer","number":7,"error":0,"message":"","data": base64 }
+
+// What there is, as JSON: supported, has_reader, enabled, backend, shows_sheet, needs_press, tells_lost, can_use_pages,
+// can_make_read_only, can_verify, readers, message
+[global, bind = typed_gml]
+function __nfc_sdk_info() : string;
+
+[global, bind = typed_gml]
+function __nfc_sdk_listen(on_event : func) : unit;
+
+[global, bind = typed_gml]
+function __nfc_sdk_start(message : string, sound : bool, presence_ms : int32) : unit;
+
+[global, bind = typed_gml]
+function __nfc_sdk_stop(message : string, failed : bool) : unit;
+
+// iOS: the text of the sheet
+[global, bind = typed_gml]
+function __nfc_sdk_message(message : string) : unit;
+
+// op: read, write, lock (whole messages); pages_read, pages_write (NTAG, MIFARE Ultralight). data: base64
+[global, bind = typed_gml]
+function __nfc_sdk_request(number : int32, op : string, tag : int32, first : int32, count : int32, data : string, format : bool) : unit;
+
+// Android: the event of the tag that started the game, once, or ""
+[global, bind = typed_gml]
+function __nfc_sdk_launch() : string;
+
+[global, bind = typed_gml]
+function __nfc_sdk_open_settings() : bool;
+
+[global, finish_fn, bind = typed_gml]
+function __nfc_sdk_shutdown() : unit;

@@ -1,0 +1,10 @@
+{
+  "timeout": 240000,
+  "pre": [],
+  "steps": [
+    {"until": "SHOT 1_creature", "timeout": 200000}, {"shot": "1_creature"},
+    {"until": "SHOT 2_poster", "timeout": 20000}, {"shot": "2_poster"},
+    {"until": "SHOT 3_warning", "timeout": 20000}, {"shot": "3_warning"},
+    {"until": "RESULT=", "timeout": 60000}, {"shot": "done"}
+  ]
+}

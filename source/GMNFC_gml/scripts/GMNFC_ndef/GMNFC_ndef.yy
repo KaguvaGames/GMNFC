@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMNFC_ndef",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMNFC_ndef",
+  "parent":{"name":"GMNFC","path":"folders/GMNFC.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}
