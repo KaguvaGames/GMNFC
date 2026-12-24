@@ -94,7 +94,7 @@ often to look whether the tag is still there, 250).
 |---|---|
 | `NFCEvent.TagFound` | `event.tag`. Its message is read already |
 | `NFCEvent.TagLost` | `event.tag`. Browsers can't tell this |
-| `NFCEvent.TagRefused` | a card that this extension leaves alone: see [What to trust](#what-to-trust) |
+| `NFCEvent.TagRefused` | a card that this extension leaves alone: see [What to trust](#what-to-trust). `event.techs`: the names of its chip's kinds, such as `IsoDep,NfcA` (Android) or `ISO7816` (iPhone); empty elsewhere |
 | `NFCEvent.ScanStopped` | `event.error`: `Ok` after `nfc_scan_stop()`, else `Cancelled`, `Timeout`, `NoPermission`... |
 | `NFCEvent.StateChanged` | NFC was switched off or on, a USB reader came or went: `event.enabled`, `event.message` |
 
@@ -245,7 +245,7 @@ tag goes away after so many written pages), `wrong_write` (it forgets one page).
 - **Don't store personal data** on a tag: everybody can read it.
 
 **Left out on purpose, and refused:** payment cards, identity documents, access and transport cards; copying tags or playing one; breaking
-or guessing keys and passwords. Such a card gives `NFCEvent.TagRefused` and nothing else: the game does not hear its id. Cards of these
+or guessing keys and passwords. Such a card gives `NFCEvent.TagRefused` with only the names of its chip's kinds (`event.techs`), which the phone knows before anything is asked: the game does not hear its id, and nothing is sent to the card for it. The phone itself only asks whether the card holds an NDEF message, as for every tag. Cards of these
 families that hold an ordinary NDEF message are read on phones like any other tag. A browser can't tell such cards from tags without
 NDEF, so there both give `TagRefused`.
 

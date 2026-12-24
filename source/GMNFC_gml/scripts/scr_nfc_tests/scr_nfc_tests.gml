@@ -448,7 +448,8 @@ function NfcTests(_card = false) constructor
         {
             var _me = self;
             array_push(steps, { name: $"[{_style}] {string_lower(_kinds[_i])}: refused", wait: "event", type: NFCEvent.TagRefused, run: method({ t: _me, k: _kinds[_i] }, function() { nfc_simulator_tap(nfc_simulator_tag(k)); }),
-                after: method(self, function(_e, _n) { check(_n + ", and its id is not told", _e.error == NFCError.Refused && is_undefined(_e.tag) && is_undefined(nfc_get_tag())); }) });
+                after: method(self, function(_e, _n) { check(_n + ", and its id is not told", _e.error == NFCError.Refused && is_undefined(_e.tag) && is_undefined(nfc_get_tag()));
+                    check(_n + ", only the kinds of its chip", string_pos("Iso", _e.techs) + string_pos("Mifare", _e.techs) > 0 && string_pos("04", _e.techs) == 0, _e.techs); }) });
         }
     };
 

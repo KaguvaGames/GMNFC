@@ -9,9 +9,11 @@ case "$B" in com.kaguva.*) ;; *) echo "refusing bundle id $B"; exit 1;; esac
 rm -rf "$OUT"; mkdir -p "$OUT"
 UDID=$(xcrun simctl list devices | grep " $SIM_NAME (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
 if [ -z "$UDID" ]; then
-    RUNTIME=$(xcrun simctl list runtimes | grep -E "^iOS " | grep -v unavailable | tail -1 | sed -E 's/.* - (com\.apple\.[^ ]+).*/\1/')
-    TYPE=$(xcrun simctl list devicetypes | grep -E "^iPhone 1[0-9] \(" | tail -1 | sed -E 's/.*\((com\.apple\.[^)]+)\).*/\1/')
-    UDID=$(xcrun simctl create "$SIM_NAME" "$TYPE" "$RUNTIME")
+    # the newest general iOS (not one made for a single model), and the newest iPhone it accepts
+    RUNTIME=$(xcrun simctl list runtimes | grep -E "^iOS " | grep -v unavailable | grep -vE "SimRuntime\.iOS-[0-9-]+-iPhone" | tail -1 | sed -E 's/.* - (com\.apple\.[^ ]+).*/\1/')
+    for TYPE in $(xcrun simctl list devicetypes | grep -E "^iPhone [0-9]+ \(" | sed -E 's/.*\((com\.apple\.[^)]+)\).*/\1/' | sort -t- -k2 -n -r); do
+        UDID=$(xcrun simctl create "$SIM_NAME" "$TYPE" "$RUNTIME" 2>/dev/null) && break
+    done
 fi
 trap 'xcrun simctl shutdown "$UDID" 2>/dev/null; [ -n "${KEEP:-}" ] || xcrun simctl delete "$UDID" 2>/dev/null' EXIT
 xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1

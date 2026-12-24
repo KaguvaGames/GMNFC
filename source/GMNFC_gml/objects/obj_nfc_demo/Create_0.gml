@@ -114,6 +114,29 @@ for (var _i = 0; _i <= parameter_count(); _i++)
     if (string_pos("autotest", _p) > 0) { autotest = true; _word += _p; }
 }
 tests = undefined;
+discover = false;
+discover_seen = 0;
+/// After the self-test, on a real reader: what a card or tag says it is. Its id is never logged, nothing is written,
+/// and a refused card (payments, identity, doors, travel) gives only the names of its chip's kinds.
+discover_event = function(_e)
+{
+    switch (_e.type)
+    {
+        case NFCEvent.TagRefused:
+            discover_seen += 1;
+            log_line($"DISCOVER refused card, kinds: {_e.techs}");
+            say($"A card was refused, as it should be. Its kinds: {_e.techs}");
+            break;
+        case NFCEvent.TagFound:
+            discover_seen += 1;
+            var _t = _e.tag;
+            log_line($"DISCOVER tag: {_t.kind_name}, NDEF {_t.has_ndef}, {array_length(_t.records)} records, room {_t.capacity}, writable {_t.writable}, pages {_t.has_pages}");
+            say($"Found a tag: {_t.kind_name}. Nothing is written.");
+            break;
+        case NFCEvent.TagLost: log_line("DISCOVER taken away"); break;
+        case NFCEvent.ScanStopped: log_line($"DISCOVER the scan ended: {_e.error_name} {_e.message}"); break;
+    }
+};
 log_name = "gmnfc_autotest_log.txt";
 shot = 0;
 shot_timer = 0;
@@ -139,6 +162,7 @@ if (autotest)
         return 1;
     });
     tests = new NfcTests(string_pos("card", _word) > 0);
+    discover = string_pos("nodiscover", _word) == 0;
     logged = 0;
     info_logged = 0;
 }

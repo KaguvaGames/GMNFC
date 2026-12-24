@@ -141,33 +141,46 @@ NSString* const kRefusedPage = @"the tag refused: these pages are locked or ask 
     BOOL pages = NO, always = NO; // always: told to the game also without NDEF
     if (tag.type == NFCTagTypeMiFare) {
         id<NFCMiFareTag> m = [tag asNFCMiFareTag];
-        if (m.mifareFamily == NFCMiFarePlus) { [self refuse]; return; }
+        if (m.mifareFamily == NFCMiFarePlus) { [self refuse:@"MiFare,Plus"]; return; }
         uid = m.identifier;
         if (m.mifareFamily == NFCMiFareUltralight) { kind = 2; pages = YES; always = YES; }
         else if (m.mifareFamily == NFCMiFareDESFire) kind = 4;
     }
     else if (tag.type == NFCTagTypeISO15693) { uid = [tag asNFCISO15693Tag].identifier; kind = 5; always = YES; }
     else if (tag.type == NFCTagTypeISO7816Compatible) { uid = [tag asNFCISO7816Tag].identifier; kind = 4; }
-    else { [self refuse]; return; }
+    else { [self refuse:tag.type == NFCTagTypeFeliCa ? @"FeliCa" : @"other"]; return; }
 
     id<NFCNDEFTag> n = [self ndef:tag];
     if (!n) {
         if (always) [self found:tag uid:uid kind:kind pages:pages ndef:NO capacity:0 writable:NO];
-        else [self refuse];
+        else [self refuse:[self techs:tag ndef:NO]];
         return;
     }
     [n queryNDEFStatusWithCompletionHandler:^(NFCNDEFStatus status, NSUInteger capacity, NSError* e) {
         if (self.over) return;
         BOOL has = !e && status != NFCNDEFStatusNotSupported;
         // Cards for payments, identity, doors and travel hold no NDEF: nothing is read from them and the game does not hear their id
-        if (!has && !always) { [self refuse]; return; }
+        if (!has && !always) { [self refuse:[self techs:tag ndef:YES]]; return; }
         [self found:tag uid:uid kind:kind pages:pages ndef:has capacity:has ? capacity : 0 writable:has && status == NFCNDEFStatusReadWrite];
     }];
 }
 
-- (void)refuse
+// The chip's kind as Core NFC names it: told also for a refused card, because it says nothing about its owner
+- (NSString*)techs:(id<NFCTag>)tag ndef:(BOOL)ndef
 {
-    emit(@{@"what": @"refused"});
+    NSString* t = @"other";
+    if (tag.type == NFCTagTypeISO7816Compatible) t = @"ISO7816";
+    else if (tag.type == NFCTagTypeISO15693) t = @"ISO15693";
+    else if (tag.type == NFCTagTypeMiFare) {
+        NFCMiFareFamily f = [tag asNFCMiFareTag].mifareFamily;
+        t = f == NFCMiFareDESFire ? @"MiFare,DESFire" : f == NFCMiFareUltralight ? @"MiFare,Ultralight" : f == NFCMiFarePlus ? @"MiFare,Plus" : @"MiFare";
+    }
+    return ndef ? [t stringByAppendingString:@",no NDEF"] : t;
+}
+
+- (void)refuse:(NSString*)techs
+{
+    emit(@{@"what": @"refused", @"techs": techs});
     [self pollAgain];
 }
 

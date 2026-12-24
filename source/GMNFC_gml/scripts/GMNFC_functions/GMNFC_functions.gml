@@ -188,7 +188,12 @@ function __nfc_on_event(_e)
         case "answer": __nfc_answer(_e.number, _e.error, _e.message, _e.data); break;
         case "tag": if (_s.scanning) __nfc_tag_found(_e); break;
         case "lost": __nfc_tag_lost(_e.tag); break;
-        case "refused": if (_s.scanning) __nfc_tell(NFCEvent.TagRefused, NFCError.Refused, __nfc_refused_text()); break;
+        case "refused":
+            if (!_s.scanning) break;
+            var _r = __nfc_make_event(NFCEvent.TagRefused, NFCError.Refused, __nfc_refused_text());
+            _r.techs = _e[$ "techs"] ?? "";
+            __nfc_post(_s.on_event, _r);
+            break;
         case "stopped": __nfc_ended(_e.error, _e.message); break;
         case "state":
             if (!_s.scanning) break;
@@ -206,7 +211,7 @@ function __nfc_refused_text() { return "This looks like a card for payments, ide
 /// @ignore
 function __nfc_make_event(_type, _error, _message, _tag = undefined)
 {
-    return { type: _type, error: _error, error_name: nfc_error_name(_error), message: _message, tag: _tag, enabled: true };
+    return { type: _type, error: _error, error_name: nfc_error_name(_error), message: _message, tag: _tag, enabled: true, techs: "" };
 }
 /// @ignore
 function __nfc_tell(_type, _error, _message, _tag = undefined) { __nfc_post(__nfc().on_event, __nfc_make_event(_type, _error, _message, _tag)); }

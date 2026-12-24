@@ -272,6 +272,14 @@ public class GMNFC extends GMNFCInternal {
         return a == null || a.getSak() != 0;
     }
 
+    // The names of the chip's kinds (IsoDep, NfcA...), which Android already knows: told also for a refused card,
+    // because they say nothing about its owner. Nothing is read from the card for them.
+    private static String techs(Tag t) {
+        StringBuilder b = new StringBuilder();
+        for (String s : t.getTechList()) { if (b.length() > 0) b.append(','); b.append(s.substring(s.lastIndexOf('.') + 1)); }
+        return b.toString();
+    }
+
     private static int kind(Tag t, Ndef ndef) {
         if (MifareUltralight.get(t) != null) return 2;
         if (NfcV.get(t) != null) return 5;
@@ -287,7 +295,7 @@ public class GMNFC extends GMNFCInternal {
     private void discovered(Tag t) {
         forget(true);
         if (!scanning) return;
-        if (refused(t)) { emit(event("refused")); return; }
+        if (refused(t)) { emit(put(event("refused"), "techs", techs(t))); return; }
         tag = t;
         tagNumber++;
         Ndef ndef = Ndef.get(t);

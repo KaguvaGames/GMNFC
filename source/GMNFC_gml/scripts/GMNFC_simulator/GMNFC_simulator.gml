@@ -58,7 +58,7 @@ function nfc_simulator_tag(_kind, _options = {})
     _kind = string_upper(_kind);
     var _pages = 0;
     var _size = 0;
-    var _refused = false;
+    var _refused = ""; // or the names of the chip's kinds, as Android gives them
     switch (_kind)
     {
         case "NTAG213": _pages = 45; _size = 0x12; break;
@@ -66,12 +66,14 @@ function nfc_simulator_tag(_kind, _options = {})
         case "NTAG216": _pages = 231; _size = 0x6D; break;
         case "ULTRALIGHT": _pages = 16; _size = 0x06; break;
         case "OTHER": break;
-        case "BANK CARD": case "PASSPORT": case "TRANSPORT CARD": _refused = true; break;
+        case "BANK CARD": _refused = "IsoDep,NfcA"; break;
+        case "PASSPORT": _refused = "IsoDep,NfcB"; break;
+        case "TRANSPORT CARD": _refused = "MifareClassic,NfcA,NdefFormatable"; break;
         default: throw "GMNFC: nfc_simulator_tag: unknown kind " + _kind;
     }
     var _uid = nfc_hex_to_bytes(string(_options[$ "uid"] ?? ("04" + nfc_bytes_to_hex([(_count >> 8) & 255, _count & 255, 0x5A, 0x12, 0x34, 0x80]))));
     if (is_undefined(_uid)) throw "GMNFC: nfc_simulator_tag: the uid is no hexadecimal text";
-    var _t = { kind: _kind, uid: nfc_bytes_to_hex(_uid), refused: _refused, pages: _pages, size: _size, mem: array_create(_pages * 4, 0),
+    var _t = { kind: _kind, uid: nfc_bytes_to_hex(_uid), refused: _refused != "", techs: _refused, pages: _pages, size: _size, mem: array_create(_pages * 4, 0),
         password: bool(_options[$ "password"] ?? false),
         break_after: real(_options[$ "break_after"] ?? -1), wrong_write: bool(_options[$ "wrong_write"] ?? false), writes: 0 };
     if (_pages == 0) return _t;
@@ -104,7 +106,7 @@ function nfc_simulator_tap(_sim_tag)
     var _m = _s.simulator;
     if (is_undefined(_m) || !_s.scanning || !_m.enabled || !_m.has_reader) return false;
     if (!is_undefined(_m.tag)) nfc_simulator_take_away();
-    if (_sim_tag.refused) { __nfc_sim_send({ what: "refused" }); return true; }
+    if (_sim_tag.refused) { __nfc_sim_send({ what: "refused", techs: _sim_tag.techs }); return true; }
     _m.handle += 1;
     _m.tag = _sim_tag;
     _sim_tag.writes = 0;

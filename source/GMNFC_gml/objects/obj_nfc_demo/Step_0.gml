@@ -40,16 +40,39 @@ switch (shot)
         if (shot_timer == 20) asking = true;
         if (shot_timer == _wait) _save("3_warning");
         if (shot_timer < _wait * 2) break;
+        asking = false;
+        set_pretend(false);
+        // a real reader: one card held there is only looked at (see discover_event)
+        if (discover && nfc_can_scan() == NFCError.Ok)
+        {
+            say("Hold one card or tag to the reader now: it is only looked at, nothing is written");
+            log_line("DISCOVER hold one card or tag to the reader now (90 seconds)");
+            discover_seen = 0;
+            var _r = nfc_scan_start(discover_event, { message: "Hold one card or tag here: it is only looked at" });
+            if (_r != NFCError.Ok) { log_line($"DISCOVER the scan did not start: {nfc_error_name(_r)}"); shot = 6; }
+            else shot = 5;
+        }
+        else shot = 6;
+        shot_timer = 0;
+        break;
+    case 5:
+        if (discover_seen == 0 && shot_timer < 90 * 60) break;
+        if (discover_seen > 0 && shot_timer < 3 * 60) break; // a moment for "lost"
+        if (discover_seen == 0) log_line("DISCOVER nothing was held there");
+        nfc_scan_stop();
+        shot = 6;
+        shot_timer = 0;
+        break;
+    case 6:
         var _failed = tests.failed();
         var _total = array_length(tests.list);
         log_line($"checks: {_total - _failed} passed, {_failed} failed, {_total} total");
         log_line((_failed == 0) ? "done RESULT=PASS" : "done RESULT=FAIL");
-        asking = false;
         say($"Self-test: {_total - _failed} passed, {_failed} failed", _failed == 0);
-        shot = 4;
+        shot = 7;
         shot_timer = 0;
         break;
-    case 4:
+    case 7:
         if (shot_timer < 10) break;
         if (os_type != os_android && os_browser == browser_not_a_browser) game_end();
         tests = undefined;

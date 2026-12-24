@@ -27,6 +27,8 @@
 
 - **Never test `nfc_make_read_only` or `GMNFC_AUTOTEST=card` with a tag you want to keep.** Lock bits only go from 0 to 1. The lock
   bytes in `__nfc_t2_locks` are from NXP's data sheet (rev 3.2, 8.5.3): bits marked RFUI must stay 0.
+- **After the self-test, on a real reader, the autotest waits 90 s for one card or tag** and logs only what it is (`DISCOVER ...`): for a
+  refused card only its chip's kinds, for a tag its kind and size, never an id; nothing is written. `GMNFC_AUTOTEST=nodiscover` skips it.
 - The order of a write (`__nfc_t2_write`): first the length 0, then the data, last the real length. The self-test pulls the tag away after
   every page; a changed order fails there.
 - An NTAG213 comes with a lock-control block at page 4. It stays; the message begins behind it. That is why 137 bytes fit, not 142.
