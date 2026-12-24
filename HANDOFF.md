@@ -27,7 +27,12 @@
 
 - **Never test `nfc_make_read_only` or `GMNFC_AUTOTEST=card` with a tag you want to keep.** Lock bits only go from 0 to 1. The lock
   bytes in `__nfc_t2_locks` are from NXP's data sheet (rev 3.2, 8.5.3): bits marked RFUI must stay 0.
-- **After the self-test, on a real reader, the autotest waits 90 s for one card or tag** and logs only what it is (`DISCOVER ...`): for a
+- **Sharing (`nfc_share_start`, Android, option "Share a message with other phones"):** `GMNFCType4.java` answers the reader's commands
+  (laptop test: `tests/android/type4_test.sh`), `GMNFCShare.java` is the HCE service, `res/xml/gmnfc_share.xml` lists only `D2760000850101`.
+  Two-phone test (no self-test): a build with the option on shares at once for 180 s; an iPhone started with `GMNFC_AUTOTEST=p2p`
+  looks at once for 180 s, reopening Apple's sheet. Both log clock times. Passed on 2026-12-23 (Pixel 9 to iPhone 13). The cause of
+  the first failures: iOS refuses a capability container with MLc 0000 (the spec allows 0001-FFFF).
+- **After the self-test, on a real reader, the autotest waits 120 s for one card or tag** and logs only what it is (`DISCOVER ...`): for a
   refused card only its chip's kinds, for a tag its kind and size, never an id; nothing is written. `GMNFC_AUTOTEST=nodiscover` skips it.
 - The order of a write (`__nfc_t2_write`): first the length 0, then the data, last the real length. The self-test pulls the tag away after
   every page; a changed order fails there.

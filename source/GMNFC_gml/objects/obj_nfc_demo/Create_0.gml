@@ -116,6 +116,14 @@ for (var _i = 0; _i <= parameter_count(); _i++)
 tests = undefined;
 discover = false;
 discover_seen = 0;
+discover_refused = 0;
+discover_again = false;
+/// The time of day, for logs that two phones write at once
+clock = function()
+{
+    var _p = function(_n) { return (_n < 10) ? "0" + string(_n) : string(_n); };
+    return $"{_p(current_hour)}:{_p(current_minute)}:{_p(current_second)}";
+};
 /// After the self-test, on a real reader: what a card or tag says it is. Its id is never logged, nothing is written,
 /// and a refused card (payments, identity, doors, travel) gives only the names of its chip's kinds.
 discover_event = function(_e)
@@ -123,7 +131,7 @@ discover_event = function(_e)
     switch (_e.type)
     {
         case NFCEvent.TagRefused:
-            discover_seen += 1;
+            discover_refused += 1; // in the two-phone test another card (such as the phone's wallet) may answer first: keep looking
             log_line($"DISCOVER refused card, kinds: {_e.techs}");
             say($"A card was refused, as it should be. Its kinds: {_e.techs}");
             break;
@@ -131,10 +139,84 @@ discover_event = function(_e)
             discover_seen += 1;
             var _t = _e.tag;
             log_line($"DISCOVER tag: {_t.kind_name}, NDEF {_t.has_ndef}, {array_length(_t.records)} records, room {_t.capacity}, writable {_t.writable}, pages {_t.has_pages}");
+            for (var _i = 0; _i < min(array_length(_t.records), 4); _i++) // what the records say (a game's data, never an id)
+            {
+                var _rec = _t.records[_i];
+                var _what = (_rec.text != "") ? _rec.text : ((_rec.uri != "") ? _rec.uri : nfc_bytes_to_text(_rec.payload));
+                log_line($"DISCOVER record {_i + 1}: {_rec.type_name}: {string_copy(_what, 1, 120)}");
+            }
             say($"Found a tag: {_t.kind_name}. Nothing is written.");
             break;
         case NFCEvent.TagLost: log_line("DISCOVER taken away"); break;
-        case NFCEvent.ScanStopped: log_line($"DISCOVER the scan ended: {_e.error_name} {_e.message}"); break;
+        case NFCEvent.ScanStopped:
+            log_line($"DISCOVER the scan ended: {_e.error_name} {_e.message}");
+            discover_again = _e.error != NFCError.Cancelled; // iOS closes its sheet after 60 seconds: open it again
+            break;
+    }
+};
+/// After the self-test, on a phone that can share: shows one record of the game to another phone, which reads it
+share_event = function(_e)
+{
+    if (_e.type == NFCEvent.ShareRead) { share_reads += 1; log_line("SHARE another phone read the message"); say("The other phone read it!"); }
+    if (_e.type == NFCEvent.ShareStopped) log_line($"SHARE stopped: {_e.error_name} {_e.message}");
+};
+share_reads = 0;
+p2p = false;
+p2p_end = -1;
+#macro DEMO_P2P_SECONDS 180
+/// One frame of the two-phone test
+p2p_step = function()
+{
+    p2p_timer += 1;
+    var _t = p2p_timer / 60;
+    switch (p2p_state)
+    {
+        case 0:
+            log_line($"start GMNFC {nfc_get_version()} two-phone test, os {os_type}, {clock()}");
+            var _i = nfc_get_info();
+            var _until = $"{DEMO_P2P_SECONDS} seconds";
+            if (_i.can_share)
+            {
+                global.__nfc_share_trace = true; // log the other phone's commands and our answers (only our own message)
+                var _sh = nfc_share_start([nfc_record_data("kaguva.com:creature", { nick: "Pixie", level: 7, hue: 120 }), nfc_record_text("Hello from GMNFC")], share_event);
+                log_line($"SHARE start: {nfc_error_name(_sh)}");
+                if (_sh == NFCError.Ok) { say("Hold the other phone to my back now"); log_line($"SHARE ready at {clock()} for {_until}: hold the other phone to my back now"); p2p_state = 1; }
+                else p2p_state = 9;
+            }
+            else if (nfc_can_scan() == NFCError.Ok)
+            {
+                discover_seen = 0; discover_refused = 0; discover_again = false;
+                var _r = nfc_scan_start(discover_event, { message: "Hold this phone to the other phone's back" });
+                log_line($"DISCOVER start: {nfc_error_name(_r)}");
+                if (_r == NFCError.Ok) { say("Hold this phone to the other phone's back"); log_line($"DISCOVER ready at {clock()} for {_until}"); p2p_state = 2; }
+                else p2p_state = 9;
+            }
+            else { log_line($"nothing to do here: {_i.message}"); p2p_state = 9; }
+            p2p_timer = 0;
+            p2p_end = -1;
+            break;
+        case 1: // sharing
+            if (share_reads > 0 && p2p_end < 0) p2p_end = p2p_timer + 4 * 60; // 4 more seconds: it may be read twice
+            if ((p2p_end < 0) ? (_t < DEMO_P2P_SECONDS) : (p2p_timer < p2p_end)) break;
+            nfc_share_stop();
+            log_line($"SHARE end at {clock()}: read {share_reads} times");
+            p2p_state = (share_reads > 0) ? 8 : 9;
+            break;
+        case 2: // looking
+            if (discover_again && discover_seen == 0 && _t < DEMO_P2P_SECONDS - 10)
+            {
+                discover_again = false;
+                log_line($"DISCOVER open again at {clock()}");
+                nfc_scan_start(discover_event, { message: "Hold this phone to the other phone's back" });
+            }
+            if (discover_seen > 0 && p2p_end < 0) p2p_end = p2p_timer + 3 * 60;
+            if ((p2p_end < 0) ? (_t < DEMO_P2P_SECONDS) : (p2p_timer < p2p_end)) break;
+            nfc_scan_stop();
+            log_line($"DISCOVER end at {clock()}: {discover_seen} tags, {discover_refused} refused cards");
+            p2p_state = (discover_seen > 0) ? 8 : 9;
+            break;
+        case 8: log_line("done RESULT=PASS"); p2p_state = 10; break;
+        case 9: log_line("done RESULT=FAIL"); p2p_state = 10; break;
     }
 };
 log_name = "gmnfc_autotest_log.txt";
@@ -165,5 +247,8 @@ if (autotest)
     discover = string_pos("nodiscover", _word) == 0;
     logged = 0;
     info_logged = 0;
+    // The two-phone test: no self-test. A phone that can share shows its message at once; the other looks at once
+    p2p = string_pos("p2p", _word) > 0 || nfc_get_info().can_share;
+    if (p2p) { tests = undefined; p2p_state = 0; p2p_timer = 0; }
 }
 else if (nfc_can_scan() != NFCError.Ok) set_pretend(true); // nothing to scan with: play with pretend tags

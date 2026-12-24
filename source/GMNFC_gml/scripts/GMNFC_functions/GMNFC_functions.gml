@@ -2,8 +2,9 @@
 //   Android: the phone's NFC (reader mode)     iOS: Core NFC, with the system's sheet
 //   HTML5: Web NFC, Chrome on Android only      Windows, macOS, Linux: USB readers through PC/SC
 //   everywhere: a pretend reader (script GMNFC_simulator), for tests and for work without a phone
-// On purpose there is nothing here for payment cards, identity documents, access or transport cards, for copying or
-// imitating tags or for breaking keys: such cards are refused (NFCEvent.TagRefused).
+// On purpose there is nothing here for payment cards, identity documents, access or transport cards, for copying tags
+// or their ids, or for breaking keys: such cards are refused (NFCEvent.TagRefused). A game may show its own message to
+// another phone (nfc_share_start, Android): only the NDEF application, with a random id that Android picks.
 
 #macro NFC_VERSION "1.0.0"
 /// nfc_make_read_only() only works with this text: write it out where the player has said yes
@@ -41,7 +42,9 @@ enum NFCEvent
     TagLost = 1,           // event.tag. Browsers can't tell
     TagRefused = 2,        // a payment, identity, access or transport card, or one of an unknown kind
     ScanStopped = 3,       // event.error says why: Ok after nfc_scan_stop(), Cancelled, Timeout...
-    StateChanged = 4       // NFC was switched on or off, a USB reader came or went: event.enabled, event.message
+    StateChanged = 4,      // NFC was switched on or off, a USB reader came or went: event.enabled, event.message
+    ShareRead = 5,         // nfc_share_start(): another phone read the whole message
+    ShareStopped = 6       // nfc_share_start(): the message is no longer shown. event.error says why
 }
 
 enum NFCKind
@@ -61,7 +64,8 @@ enum NFCKind
 function __nfc()
 {
     static _s = { sim: false, listening: false, scanning: false, on_event: undefined, on_launch: undefined, once: false, tag: undefined,
-        opening: false, lost_waits: false, job: undefined, numbers: 0, waiting: [], outbox: [], outbox_on: false, web_pump: undefined, simulator: undefined };
+        opening: false, lost_waits: false, job: undefined, numbers: 0, waiting: [], outbox: [], outbox_on: false, web_pump: undefined, simulator: undefined,
+        sharing: false, on_share: undefined };
     return _s;
 }
 
@@ -195,6 +199,8 @@ function __nfc_on_event(_e)
             __nfc_post(_s.on_event, _r);
             break;
         case "stopped": __nfc_ended(_e.error, _e.message); break;
+        case "shared": if (_s.sharing) __nfc_post(_s.on_share, __nfc_make_event(NFCEvent.ShareRead, NFCError.Ok, "another phone read the message")); break;
+        case "share_stopped": __nfc_share_ended(_e.error, _e.message); break;
         case "state":
             if (!_s.scanning) break;
             var _o = __nfc_make_event(NFCEvent.StateChanged, NFCError.Ok, _e.message);
@@ -367,7 +373,7 @@ function nfc_get_version() { return NFC_VERSION; }
 function nfc_get_info()
 {
     var _i = { supported: false, has_reader: false, enabled: false, backend: "none", shows_sheet: false, needs_press: false, tells_lost: false,
-        can_use_pages: false, can_make_read_only: false, can_verify: false, readers: [], simulated: __nfc().sim, message: "NFC is not supported on this platform" };
+        can_use_pages: false, can_make_read_only: false, can_verify: false, can_share: false, readers: [], simulated: __nfc().sim, message: "NFC is not supported on this platform" };
     var _text = "";
     switch (__nfc_driver())
     {
@@ -382,6 +388,7 @@ function nfc_get_info()
     _i.supported = _r.supported; _i.has_reader = _r.has_reader; _i.enabled = _r.enabled; _i.backend = _r.backend;
     _i.shows_sheet = _r.shows_sheet; _i.needs_press = _r.needs_press; _i.tells_lost = _r.tells_lost; _i.can_use_pages = _r.can_use_pages;
     _i.can_make_read_only = _r.can_make_read_only; _i.can_verify = _r.can_verify; _i.readers = _r.readers; _i.message = _r.message;
+    _i.can_share = _r[$ "can_share"] ?? false;
     return _i;
 }
 
@@ -415,7 +422,7 @@ function nfc_scan_start(_on_event, _options = {})
     if (is_undefined(_on_event) || !is_callable(_on_event)) throw "GMNFC: nfc_scan_start: on_event is not a function";
     if (!is_struct(_options)) throw "GMNFC: nfc_scan_start: the options must be a struct";
     var _s = __nfc();
-    if (_s.scanning) return NFCError.Busy;
+    if (_s.scanning || _s.sharing) return NFCError.Busy; // a phone can't read tags while it shows a message
     var _message = string(_options[$ "message"] ?? "Hold the tag near the top of your phone");
     var _presence = clamp(real(_options[$ "presence_ms"] ?? 250), 50, 5000);
     var _once = bool(_options[$ "once"] ?? false);
@@ -458,6 +465,67 @@ function nfc_scan_stop(_message = "", _failed = false)
 
 /// @returns {Bool}
 function nfc_is_scanning() { return __nfc().scanning; }
+
+// ------------------------------------------------------------------------------------------- showing a message to phones
+
+#macro NFC_SHARE_MAX 1024
+
+/// Shows the game's own message to another phone, which reads it like a tag (Android: host card emulation of the NDEF
+/// application only, with the extension option "Share a message with other phones"). It never copies a tag or an id:
+/// Android gives the other phone a random id. Read-only; the other phone can't write. Not while a scan runs.
+/// @param {Array<Struct>|Struct} records  as for nfc_ndef_write()
+/// @param {Function} on_share  gets events: NFCEvent.ShareRead each time a phone read the whole message, NFCEvent.ShareStopped
+/// @returns {Real} NFCError: Ok, Unsupported (not Android, or the option is off), NoReader, Off, Busy, TooBig
+function nfc_share_start(_records, _on_share)
+{
+    if (is_struct(_records)) _records = [_records];
+    var _bad = __nfc_check_records(_records);
+    if (_bad != "") throw "GMNFC: nfc_share_start: " + _bad;
+    if (is_undefined(_on_share) || !is_callable(_on_share)) throw "GMNFC: nfc_share_start: on_share is not a function";
+    var _s = __nfc();
+    if (_s.sharing || _s.scanning) return NFCError.Busy;
+    var _i = nfc_get_info();
+    if (!_i.can_share) return _i.has_reader ? NFCError.Unsupported : (_i.supported ? NFCError.NoReader : NFCError.Unsupported);
+    if (!_i.enabled) return NFCError.Off;
+    var _bytes = nfc_ndef_encode(_records);
+    if (array_length(_bytes) > NFC_SHARE_MAX) return NFCError.TooBig;
+    _s.sharing = true;
+    _s.on_share = _on_share;
+    switch (__nfc_driver())
+    {
+        case "sim": __nfc_sim_share(_bytes); break;
+        case "native":
+            __nfc_listen();
+            __nfc_sdk_request(0, "share", (variable_global_exists("__nfc_share_trace") && global.__nfc_share_trace) ? 1 : 0, 0, 0, __nfc_to_base64(_bytes), false); // the demo's two-phone test logs every command
+            break;
+    }
+    return NFCError.Ok;
+}
+
+/// Stops showing the message: on_share gets ShareStopped with Ok
+function nfc_share_stop()
+{
+    if (!__nfc().sharing) return;
+    switch (__nfc_driver())
+    {
+        case "sim": __nfc_sim_share(undefined); break;
+        case "native": __nfc_sdk_request(0, "share_stop", 0, 0, 0, "", false); break;
+    }
+    __nfc_share_ended(NFCError.Ok, "");
+}
+
+/// @returns {Bool}
+function nfc_is_sharing() { return __nfc().sharing; }
+
+/// @ignore
+function __nfc_share_ended(_error, _message)
+{
+    var _s = __nfc();
+    if (!_s.sharing) return;
+    _s.sharing = false;
+    __nfc_post(_s.on_share, __nfc_make_event(NFCEvent.ShareStopped, _error, _message));
+    _s.on_share = undefined;
+}
 
 /// The tag that is there now, or undefined
 /// @returns {Struct|Undefined}

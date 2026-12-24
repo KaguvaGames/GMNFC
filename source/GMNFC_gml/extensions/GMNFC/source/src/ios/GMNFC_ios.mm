@@ -160,7 +160,8 @@ NSString* const kRefusedPage = @"the tag refused: these pages are locked or ask 
         if (self.over) return;
         BOOL has = !e && status != NFCNDEFStatusNotSupported;
         // Cards for payments, identity, doors and travel hold no NDEF: nothing is read from them and the game does not hear their id
-        if (!has && !always) { [self refuse:[self techs:tag ndef:YES]]; return; }
+        // Also told: Core NFC's own reason (a number), which says why another phone's message wasn't accepted
+        if (!has && !always) { [self refuse:e ? [NSString stringWithFormat:@"%@,error %ld", [self techs:tag ndef:YES], (long)e.code] : [self techs:tag ndef:YES]]; return; }
         [self found:tag uid:uid kind:kind pages:pages ndef:has capacity:has ? capacity : 0 writable:has && status == NFCNDEFStatusReadWrite];
     }];
 }

@@ -4,6 +4,8 @@ import ${YYAndroidPackageName}.GMExtWire.GMFunction;
 
 import android.app.Activity;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -15,6 +17,7 @@ import android.nfc.NfcAdapter;
 import android.nfc.NfcManager;
 import android.nfc.Tag;
 import android.nfc.TagLostException;
+import android.nfc.cardemulation.CardEmulation;
 import android.nfc.tech.IsoDep;
 import android.nfc.tech.MifareClassic;
 import android.nfc.tech.MifareUltralight;
@@ -127,6 +130,7 @@ public class GMNFC extends GMNFCInternal {
         put(o, "can_make_read_only", true);
         put(o, "can_verify", true);
         put(o, "readers", new JSONArray());
+        put(o, "can_share", canShare(a));
         put(o, "message", a == null ? "this phone has no NFC" : on ? "" : "NFC is switched off in the settings");
         return o.toString();
     }
@@ -208,6 +212,7 @@ public class GMNFC extends GMNFCInternal {
 
     @Override
     public void __nfc_sdk_request(final int number, final String op, final int wanted, final int first, final int count, final String data, final boolean format) {
+        if (op.startsWith("share")) { GMNFCType4.trace = wanted == 1; share(op, data); return; }
         Handler w = work;
         if (w == null || !scanning) return;
         w.post(() -> {
@@ -261,7 +266,45 @@ public class GMNFC extends GMNFCInternal {
     }
 
     // Android ends the reader mode when the game goes to the background
-    @Override public void onResume() { if (scanning) readerMode(true); }
+    @Override public void onResume() { if (scanning) readerMode(true); if (GMNFCType4.showing()) preferred(true); }
+
+    @Override public void onPause() { if (GMNFCType4.showing()) preferred(false); }
+
+    // ------------------------------------------------------------------------------------------------ showing a message
+
+    // Host card emulation of the NDEF application only, when the extension option put the service in the manifest
+    private static boolean canShare(NfcAdapter a) {
+        Activity activity = RunnerActivity.CurrentActivity;
+        if (a == null || activity == null) return false;
+        PackageManager pm = activity.getPackageManager();
+        if (!pm.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)) return false;
+        try { pm.getServiceInfo(new ComponentName(activity, GMNFCShare.class), 0); return true; }
+        catch (PackageManager.NameNotFoundException e) { return false; }
+    }
+
+    private void share(String op, String data) {
+        if (op.equals("share_stop")) { GMNFCType4.show(null, null); preferred(false); return; }
+        byte[] message = Base64.decode(data, Base64.DEFAULT);
+        if (!GMNFCType4.show(message, () -> emit(event("shared")))) {
+            emit(put(put(event("share_stopped"), "error", TOO_BIG), "message", "the message is too long to show"));
+            return;
+        }
+        preferred(true);
+    }
+
+    // While the game is in front its message wins over other apps that show the same application
+    private void preferred(final boolean on) {
+        final Activity activity = RunnerActivity.CurrentActivity;
+        final NfcAdapter a = adapter();
+        if (activity == null || a == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                CardEmulation c = CardEmulation.getInstance(a);
+                if (on) c.setPreferredService(activity, new ComponentName(activity, GMNFCShare.class));
+                else c.unsetPreferredService(activity);
+            } catch (RuntimeException e) { Log.w(TAG, "preferred service: " + e); }
+        });
+    }
 
     // Cards without NDEF of the kinds that are used for payments, identity, doors and travel are refused: nothing is read
     // from them and the game does not hear their id

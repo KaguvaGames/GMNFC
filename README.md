@@ -32,7 +32,8 @@ nfc_scan_start(function(_event)
 ## What it does not do, on purpose
 
 Payment cards, identity documents, access and transport cards are **refused** before anything is read, and the game does not hear their id.
-There is no copying of tags, no playing the part of a tag, and nothing that guesses or breaks keys or passwords.
+There is no copying of tags or of their ids, and nothing that guesses or breaks keys or passwords. A game may show **its own** message
+to another phone ([Sharing with another phone](docs/GUIDE.md#sharing-with-another-phone), Android).
 
 **A tag's id proves nothing:** chips with any id can be bought. See [What to trust](docs/GUIDE.md#what-to-trust).
 
@@ -48,27 +49,29 @@ There is no copying of tags, no playing the part of a tag, and nothing that gues
 
 ## Test results
 
-On 2026-12-20 to 23, GameMaker runtime 2024.14.4.268. **One real phone (Pixel 9) saw one real card, a contactless bank card,
-which it refused as it should. No real tag was read or written, and no USB reader or iPhone with NFC was used: see
+On 2026-12-20 to 23, GameMaker runtime 2024.14.4.268. **Two real phones: a Pixel 9 refused a contactless bank card as it should,
+and an iPhone 13 read the message that the Pixel 9 shared. No real tag was read or written, and no USB reader was used: see
 [Never tried](#never-tried).**
 
 | Where | Checks | What ran |
 |---|---|---|
-| Windows 10 | 533 passed, 0 failed | the self-test: NDEF, 1200 damaged messages, three pretend readers, tags pulled away after every page |
+| Windows 10 | 548 passed, 0 failed | the self-test: NDEF, 1200 damaged messages, three pretend readers, tags pulled away after every page |
 | macOS 27 (Apple silicon) | 527 passed, 0 failed | the same |
 | Ubuntu 24.04 | 527 passed, 0 failed | the same |
 | **Ubuntu 24.04, a virtual NTAG213 behind the system's real PC/SC service** | **543 passed, 0 failed** | also found, read, written, read back, pages, filled up, locked for ever, refused after that. A pretend passport was refused without one command being sent to it |
 | HTML5 (Edge) | 527 passed, 0 failed | the same as on Windows |
 | HTML5 (Edge) with a pretend Web NFC in the page | 533 passed, 0 failed | also found, written, locked. `node tests/web/test_js.mjs`: 49 passed |
-| Android 15 emulator (it has no NFC) | 532 passed, 0 failed | the same; one check is not for Android |
+| Android 15 emulator (it has no NFC) | 547 passed, 0 failed | the same; one check is not for Android. Also with the option "Share a message with other phones" on: 547 passed |
 | Android 15 emulator, start from a tag | 3 passed, 0 failed | the same intent that Android sends for a tag: it starts the closed game, reaches the open one, and a tag of another game starts nothing |
-| iOS 27 simulator (it has no NFC) | 533 passed, 0 failed | the native part answers "not supported"; the rest is the same |
+| iOS 27 simulator (it has no NFC) | 548 passed, 0 failed | the native part answers "not supported"; the rest is the same |
 | **Pixel 9 (Android), a real contactless bank card** | **537 passed, 0 failed** | the self-test, then the card held to the phone: refused at once, and only `IsoDep,NfcA` (the names of its chip's kinds) reached the game. No id, nothing read from it, nothing written |
-| iPhone build, unsigned, "Use NFC on iPhone" on | builds | the entitlement and the text are in the project, Core NFC is linked |
+| **Pixel 9 shares, iPhone 13 reads** | **passed** | the two-phone test: the Pixel 9 showed the game's message (two records), the iPhone 13 read both, as a read-only Type 4 tag. The Pixel heard "read" once |
+| **iPhone 13, signed with NFC Tag Reading** | **545 passed, 0 failed** | the self-test on a real iPhone, then Core NFC's sheet; it refused the Pixel's wallet card and kept looking |
+| `tests/android/type4_test.sh` (the Pixel's Type 4 answers) | 27 passed, 0 failed | the commands an iPhone sends, writes refused, 20000 random commands |
 | The USB readers' worker (`tests/native`) | 51 passed, 0 failed | on Windows, macOS and Linux, with a pretend reader, and one question to the machine's real PC/SC |
 
-Windows, the Android emulator and the iOS simulator ran again on 2026-12-23, after six checks were added: a refused card now
-tells the names of its chip's kinds. The other rows ran on 2026-12-20 and 21, before them.
+Windows, the Android emulator and the iOS simulator ran again on 2026-12-23, after the checks for a refused card's kinds and for
+sharing were added. The Pixel 9's 537 ran before the sharing checks. The other rows ran on 2026-12-20 and 21, before both.
 
 The checksum over everything written to the pretend tags is the same on every platform.
 
@@ -76,10 +79,11 @@ The checksum over everything written to the pretend tags is the same on every pl
 
 - **Any real tag.** Tags ran only as pretend and virtual ones. The one real card was a bank card, which is refused.
 - **Reading and writing on a real phone:** Android's reading, writing and locking of a tag (the Pixel 9 only found and refused a bank
-  card), and all of Core NFC (the sheet, its texts, the 60 seconds, Cancel). This code is compiled and read, not run with a tag. [HANDOFF.md](HANDOFF.md) has the list for the first try.
+  card), and Core NFC with a real tag (its reading, writing, locking and Cancel were not tried; its sheet, its 60 seconds and reading
+  another phone were). [HANDOFF.md](HANDOFF.md) has the list for the first try.
 - Chrome on Android with its real Web NFC.
 - Any real USB reader, on any system. PC/SC on Windows and macOS was only asked whether a reader is there.
-- An iPhone build that is signed with the NFC capability: it needs the change to your App ID that the guide describes.
+- Sharing to another Android phone (only to an iPhone), and sharing from a phone that is locked or has the game behind another app.
 - FeliCa and ISO 15693 tags with NDEF (they go through the phone's own functions).
 
 ## The demo

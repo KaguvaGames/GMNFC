@@ -455,6 +455,36 @@ function NfcTests(_card = false) constructor
 
     /// The tag is pulled away after each possible number of written pages. What stays on it must be the old message or
     /// nothing, never something broken, and the next try must work.
+    /// A pretend phone shows the game's message to another pretend phone
+    static share = function()
+    {
+        act("[share]", function()
+        {
+            nfc_simulator_start("phone");
+            check("[share] a phone can share", nfc_get_info().can_share);
+            equal("[share] too big", nfc_share_start(nfc_record_text(string_repeat("a", 1100)), method(self, on_event)), NFCError.TooBig);
+            check("[share] and nothing is shown", !nfc_is_sharing() && is_undefined(nfc_simulator_read_share()));
+            equal("[share] start", nfc_share_start([nfc_record_data(NFC_TEST_TYPE, { hp: 5 }), nfc_record_text("hola")], method(self, on_event)), NFCError.Ok);
+            check("[share] it is shown", nfc_is_sharing());
+            equal("[share] a second start is busy", nfc_share_start(nfc_record_text("x"), method(self, on_event)), NFCError.Busy);
+            equal("[share] no scan while it is shown", nfc_scan_start(method(self, on_event)), NFCError.Busy);
+        });
+        event("[share] another phone reads it", NFCEvent.ShareRead, function()
+        {
+            var _r = nfc_simulator_read_share();
+            equal("[share] the data", nfc_record_get_json(_r.records[0]).hp, 5);
+            equal("[share] the text", _r.records[1].text, "hola");
+        });
+        event("[share] stop", NFCEvent.ShareStopped, function() { nfc_share_stop(); }, function(_e, _n)
+        {
+            equal(_n, _e.error, NFCError.Ok);
+            check(_n + ": nothing is shown any more", !nfc_is_sharing() && is_undefined(nfc_simulator_read_share()));
+            nfc_simulator_start("reader");
+            equal("[share] a USB reader can't", nfc_share_start(nfc_record_text("x"), method(self, on_event)), NFCError.Unsupported);
+            nfc_simulator_stop();
+        });
+    };
+
     static pulled_away = function()
     {
         for (var _i = 0; _i <= 12; _i++) // this message needs 13 pages
@@ -541,6 +571,11 @@ function NfcTests(_card = false) constructor
         equal("[real] nfc_can_scan", nfc_can_scan(), _want);
         nfc_launch_listen(method(self, function(_t) { note($"the game was started by a tag: {_t.uid} {array_length(_t.records)} records, first: {(array_length(_t.records) > 0) ? _t.records[0].type_name + " " + _t.records[0].text : "none"}"); }));
         if (os_type != os_android) check("[real] no settings page here", !nfc_open_settings());
+        if (!_i.can_share)
+        {
+            var _sh = nfc_share_start(nfc_record_text("x"), method(self, on_event));
+            check("[real] no sharing where it can't", _sh != NFCError.Ok && !nfc_is_sharing(), nfc_error_name(_sh));
+        }
         if (_want != NFCError.Ok)
         {
             quiet("[real] a scan that can't start is silent", function() { equal("[real] and says why", nfc_scan_start(method(self, on_event)), nfc_can_scan()); check("[real] nothing runs", !nfc_is_scanning()); });
@@ -603,6 +638,7 @@ function NfcTests(_card = false) constructor
     browser_only();
     close("browser");
     once();
+    share();
     act("", function() { note($"checksum {sum} (the same on every platform)"); equal("the checksum of every platform", sum, NFC_TEST_SUM); });
 }
 #macro NFC_TEST_SUM 18224

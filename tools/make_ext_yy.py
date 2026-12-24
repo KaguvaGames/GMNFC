@@ -33,6 +33,9 @@ options = [
         "The part before the colon of the name you give nfc_record_data(), in small letters. For \"example.com:creature\": example.com"),
     opt("AndroidStartType", STRING, "creature", "Start: your type",
         "The part after the colon, in small letters. For \"example.com:creature\": creature"),
+    opt("AndroidShare", BOOL, "False", "Share a message with other phones",
+        "nfc_share_start() shows the game's own message to another phone, which reads it like a tag. Adds a service for the "
+        "NDEF application only (host card emulation); it never copies a tag or an id."),
     opt("AndroidNeedsNFC", BOOL, "False", "Only for phones with NFC",
         "Google Play then hides the game from phones without NFC. Off: everybody can install it."),
     opt("__label_ios", LABEL, "", "IOS"),
@@ -52,7 +55,15 @@ def when(option, text):
 android = f"""
 <YYAndroidManifestManifestInject>
 <uses-feature android:name="android.hardware.nfc" android:required="{O}AndroidNeedsNFC}}" />
-</YYAndroidManifestManifestInject>
+{when("AndroidShare", '<uses-feature android:name="android.hardware.nfc.hce" android:required="false" />')}</YYAndroidManifestManifestInject>
+
+<YYAndroidManifestApplicationInject>
+{when("AndroidShare", '''<service android:name=".GMNFCShare" android:exported="true" android:permission="android.permission.BIND_NFC_SERVICE">
+<intent-filter>
+<action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+</intent-filter>
+<meta-data android:name="android.nfc.cardemulation.host_apdu_service" android:resource="@xml/gmnfc_share" />
+</service>''')}</YYAndroidManifestApplicationInject>
 
 <YYAndroidManifestActivityInject>
 {when("AndroidStartFromTag", f'''<intent-filter>
@@ -63,7 +74,8 @@ android = f"""
 """
 ios = f"""
 <YYIosPlist>
-{when("IOSUse", f"<key>NFCReaderUsageDescription</key>{chr(10)}<string>{O}IOSUsage}}</string>")}</YYIosPlist>
+{when("IOSUse", f"<key>NFCReaderUsageDescription</key>{chr(10)}<string>{O}IOSUsage}}</string>{chr(10)}"
+     "<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>" + chr(10) + "<array><string>D2760000850101</string></array>")}</YYIosPlist>
 
 <YYIosEntitlements>
 {when("IOSUse", f"<key>com.apple.developer.nfc.readersession.formats</key>{chr(10)}<array><string>TAG</string></array>")}</YYIosEntitlements>

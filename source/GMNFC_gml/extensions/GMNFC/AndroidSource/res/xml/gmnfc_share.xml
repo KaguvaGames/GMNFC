@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GMNFC: nfc_share_start() shows the game's own NDEF message to another phone. Only the NDEF application of NFC Forum
+     Type 4 tags is asked for: no payment, access or other card applications. -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/gmnfc_share_description"
+    android:requireDeviceUnlock="true">
+    <aid-group android:description="@string/gmnfc_share_description" android:category="other">
+        <aid-filter android:name="D2760000850101" />
+    </aid-group>
+</host-apdu-service>

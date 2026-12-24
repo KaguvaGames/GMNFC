@@ -8,6 +8,7 @@
 - [Read-only for ever](#read-only-for-ever)
 - [Pages](#pages)
 - [Starting the game from a tag](#starting-the-game-from-a-tag)
+- [Sharing with another phone](#sharing-with-another-phone)
 - [The pretend reader](#the-pretend-reader)
 - [What to trust](#what-to-trust)
 - [Errors](#errors)
@@ -43,6 +44,7 @@ Copy the extensions `GMNFC` and `ExtensionCore`, and the scripts `GMNFC_API`, `G
 |---|---|
 | Start the game from tags (Android) | see [Starting the game from a tag](#starting-the-game-from-a-tag) |
 | Start: your domain, your type (Android) | the two halves of the name in `nfc_record_data("example.com:creature", ...)` |
+| Share a message with other phones (Android) | see [Sharing with another phone](#sharing-with-another-phone) |
 | Only for phones with NFC (Android) | Google Play then hides the game from other phones |
 | Use NFC on iPhone | writes the entitlement and the text below. **Off by default**: a game without the capability can't be signed |
 | Why the game uses NFC (iOS) | iOS wants this text in every game that uses NFC |
@@ -53,7 +55,8 @@ Copy the extensions `GMNFC` and `ExtensionCore`, and the scripts `GMNFC_API`, `G
 2. Make a **new** provisioning profile for that App ID. An old one doesn't have the capability.
 3. In GameMaker, turn on the extension option **Use NFC on iPhone** and write your own text in **Why the game uses NFC**.
 4. The extension writes the rest into the Xcode project: the entitlement `com.apple.developer.nfc.readersession.formats` with the value
-   `TAG`, and `NFCReaderUsageDescription`. In Xcode, check that *Signing & Capabilities* shows "Near Field Communication Tag Reading".
+   `TAG`, `NFCReaderUsageDescription`, and the NDEF application `D2760000850101` as the only ISO 7816 application to look for (so an
+   iPhone can read an Android phone that shares a message). In Xcode, check that *Signing & Capabilities* shows "Near Field Communication Tag Reading".
 5. An iPhone 7 or later. iPads have no NFC, and neither has the simulator.
 
 Android needs nothing: the permission `android.permission.NFC` is in the extension, and the player is not asked.
@@ -96,6 +99,7 @@ often to look whether the tag is still there, 250).
 | `NFCEvent.TagLost` | `event.tag`. Browsers can't tell this |
 | `NFCEvent.TagRefused` | a card that this extension leaves alone: see [What to trust](#what-to-trust). `event.techs`: the names of its chip's kinds, such as `IsoDep,NfcA` (Android) or `ISO7816` (iPhone); empty elsewhere |
 | `NFCEvent.ScanStopped` | `event.error`: `Ok` after `nfc_scan_stop()`, else `Cancelled`, `Timeout`, `NoPermission`... |
+| `NFCEvent.ShareRead`, `NFCEvent.ShareStopped` | only for `nfc_share_start()`'s on_share |
 | `NFCEvent.StateChanged` | NFC was switched off or on, a USB reader came or went: `event.enabled`, `event.message` |
 
 **The tag struct**
@@ -208,6 +212,37 @@ like every tag.
 
 On an iPhone a tag with a web link can open your game through Apple's universal links; that needs a website and is not part of this extension.
 
+## Sharing with another phone
+
+Android only, with the extension option **Share a message with other phones**. The phone then shows the game's own message, and another
+phone (an iPhone, or an Android phone) reads it like a tag: hold the backs together.
+
+```gml
+var _error = nfc_share_start([nfc_record_data("example.com:gift", { item: "sword" })], function(_e)
+{
+    if (_e.type == NFCEvent.ShareRead) show_debug_message("the other phone has it");
+});
+// later
+nfc_share_stop();
+```
+
+| Function | |
+|---|---|
+| `nfc_share_start(records, on_share)` | `Ok`, or `Unsupported` (not Android, or the option is off), `NoReader`, `Off`, `Busy` (a scan runs), `TooBig` (over 1024 bytes) |
+| `nfc_share_stop()`, `nfc_is_sharing()` | on_share gets `ShareStopped` |
+| `nfc_get_info().can_share` | true on Android phones that can, with the option on |
+
+- It is read-only: the other phone can't write.
+- It shows only the NDEF application of NFC Forum Type 4 tags (`D2760000850101`), never a payment or other card application. It never
+  copies a tag or an id: Android gives the other phone a new random id each time.
+- The screen must be on and unlocked, with the game in front. While it shares, the phone can't scan (`Busy`).
+- iPhones can't share this way (Apple allows it only to some apps in some countries), so it goes from Android to any phone.
+- The pretend reader can share too, in style `"phone"`: `nfc_simulator_read_share()` reads it as another phone would.
+- Tried on 2026-12-23: a Pixel 9 shared, an iPhone 13 read both records. Before the game shares (or when it is not in front), the phone's
+  wallet answers instead: the iPhone refuses that card and keeps looking. Hold the phones together for 2 or 3 seconds.
+- To see what the other phone asks for, set `global.__nfc_share_trace = true` before `nfc_share_start`: every command and answer is
+  logged in hex (Android's log, tag `yoyo`). It's off by default; the log holds only your own message.
+
 ## The pretend reader
 
 For work without a phone or a tag, on every platform, and for tests of your own:
@@ -228,6 +263,7 @@ nfc_simulator_stop();
 | `nfc_simulator_tap(sim_tag)`, `nfc_simulator_take_away()` | |
 | `nfc_simulator_look(sim_tag)` | what is on the pretend tag |
 | `nfc_simulator_set_enabled(enabled, [has_reader])` | plays the NFC switch and the USB plug |
+| `nfc_simulator_read_share()` | another pretend phone reads what `nfc_share_start()` shows: `{ success, records }`, or undefined |
 | `nfc_simulator_is_running()`, `nfc_simulator_stop()` | |
 
 Options of a tag: `records` or `bytes`, `uid`, `blank`, `read_only`, `password`, `damaged` (true, or bytes to put at page 4), `break_after` (the
@@ -244,7 +280,7 @@ tag goes away after so many written pages), `wrong_write` (it forgets one page).
   is not a web page.
 - **Don't store personal data** on a tag: everybody can read it.
 
-**Left out on purpose, and refused:** payment cards, identity documents, access and transport cards; copying tags or playing one; breaking
+**Left out on purpose, and refused:** payment cards, identity documents, access and transport cards; copying tags or their ids; breaking
 or guessing keys and passwords. Such a card gives `NFCEvent.TagRefused` with only the names of its chip's kinds (`event.techs`), which the phone knows before anything is asked: the game does not hear its id, and nothing is sent to the card for it. The phone itself only asks whether the card holds an NDEF message, as for every tag. Cards of these
 families that hold an ordinary NDEF message are read on phones like any other tag. A browser can't tell such cards from tags without
 NDEF, so there both give `TagRefused`.

@@ -13,7 +13,7 @@ function nfc_simulator_start(_style = "reader")
     var _s = __nfc();
     if (_s.scanning) return false;
     _s.sim = true;
-    _s.simulator = { style: _style, tag: undefined, handle: 0, wait: 2, enabled: true, has_reader: true, runs: 0, events: [] };
+    _s.simulator = { style: _style, tag: undefined, handle: 0, wait: 2, enabled: true, has_reader: true, runs: 0, events: [], shared: undefined };
     return true;
 }
 
@@ -23,6 +23,7 @@ function nfc_simulator_stop()
     var _s = __nfc();
     if (!_s.sim) return;
     nfc_scan_stop();
+    nfc_share_stop();
     _s.sim = false;
     _s.simulator = undefined;
 }
@@ -136,6 +137,19 @@ function nfc_simulator_tap(_sim_tag)
     return true;
 }
 
+/// Another pretend phone reads the message of nfc_share_start() (style "phone" only).
+/// @returns {Struct|Undefined} what it read, as nfc_ndef_decode() gives it, or undefined when nothing is shown
+function nfc_simulator_read_share()
+{
+    var _m = __nfc().simulator;
+    if (is_undefined(_m) || is_undefined(_m.shared) || !_m.enabled) return undefined;
+    __nfc_sim_send({ what: "shared" });
+    return nfc_ndef_decode(_m.shared);
+}
+
+/// @ignore
+function __nfc_sim_share(_bytes) { __nfc().simulator.shared = _bytes; }
+
 /// Takes the pretend tag away
 function nfc_simulator_take_away()
 {
@@ -209,7 +223,7 @@ function __nfc_sim_info()
     var _m = __nfc().simulator;
     var _full = _m.style != "browser";
     return json_stringify({ supported: true, has_reader: _m.has_reader, enabled: _m.enabled && _m.has_reader, backend: "pretend " + _m.style, shows_sheet: false,
-        needs_press: false, tells_lost: _full, can_use_pages: _full, can_make_read_only: true, can_verify: _full,
+        needs_press: false, tells_lost: _full, can_use_pages: _full, can_make_read_only: true, can_verify: _full, can_share: _m.style == "phone",
         readers: (_m.has_reader && _m.style == "reader") ? ["Pretend reader"] : [], message: _m.has_reader ? (_m.enabled ? "" : "NFC is off") : "no reader" });
 }
 /// @ignore

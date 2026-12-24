@@ -1,6 +1,7 @@
 if (keyboard_check_pressed(vk_escape) && os_browser == browser_not_a_browser) game_end();
 info_timer += 1;
 if (info_timer >= 60) { info_timer = 0; info = nfc_get_info(); }
+if (p2p) { if (p2p_state < 10) p2p_step(); exit; }
 if (is_undefined(tests)) exit;
 
 // the self-test: log every check as it comes, then take pictures of the demo in its states
@@ -42,12 +43,24 @@ switch (shot)
         if (shot_timer < _wait * 2) break;
         asking = false;
         set_pretend(false);
+        // a phone that can show a message: another phone reads it (see share_event)
+        if (discover && nfc_get_info().can_share)
+        {
+            say("Hold the iPhone to my back");
+            log_line("SHARE hold the other phone to my back now (120 seconds)");
+            share_reads = 0;
+            var _sh = nfc_share_start([nfc_record_data("kaguva.com:creature", { nick: "Pixie", level: 7, hue: 120 }), nfc_record_text("Hello from GMNFC")], share_event);
+            log_line($"SHARE start: {nfc_error_name(_sh)}");
+            shot = (_sh == NFCError.Ok) ? 8 : 6;
+        }
         // a real reader: one card held there is only looked at (see discover_event)
-        if (discover && nfc_can_scan() == NFCError.Ok)
+        else if (discover && nfc_can_scan() == NFCError.Ok)
         {
             say("Hold one card or tag to the reader now: it is only looked at, nothing is written");
-            log_line("DISCOVER hold one card or tag to the reader now (90 seconds)");
+            log_line("DISCOVER hold one card or tag to the reader now (120 seconds)");
+            discover_again = false;
             discover_seen = 0;
+            discover_refused = 0;
             var _r = nfc_scan_start(discover_event, { message: "Hold one card or tag here: it is only looked at" });
             if (_r != NFCError.Ok) { log_line($"DISCOVER the scan did not start: {nfc_error_name(_r)}"); shot = 6; }
             else shot = 5;
@@ -56,10 +69,23 @@ switch (shot)
         shot_timer = 0;
         break;
     case 5:
-        if (discover_seen == 0 && shot_timer < 90 * 60) break;
-        if (discover_seen > 0 && shot_timer < 3 * 60) break; // a moment for "lost"
-        if (discover_seen == 0) log_line("DISCOVER nothing was held there");
+        if (discover_again && discover_seen + discover_refused == 0 && shot_timer < 110 * 60)
+        {
+            discover_again = false;
+            nfc_scan_start(discover_event, { message: "Hold one card or tag here: it is only looked at" });
+        }
+        if (discover_seen + discover_refused == 0 && shot_timer < 120 * 60) break;
+        if (discover_seen + discover_refused > 0 && shot_timer < 3 * 60) break; // a moment for "lost"
+        if (discover_seen + discover_refused == 0) log_line("DISCOVER nothing was held there");
         nfc_scan_stop();
+        shot = 6;
+        shot_timer = 0;
+        break;
+    case 8:
+        if (share_reads == 0 && shot_timer < 120 * 60) break;
+        if (share_reads > 0 && shot_timer < 4 * 60) break; // it may be read twice
+        if (share_reads == 0) log_line("SHARE no phone read it");
+        nfc_share_stop();
         shot = 6;
         shot_timer = 0;
         break;
