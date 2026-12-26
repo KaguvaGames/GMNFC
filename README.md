@@ -29,6 +29,19 @@ nfc_scan_start(function(_event)
 
 ![The demo with the pretend reader](docs/pictures/demo.png)
 
+## When to use it
+
+**A good choice for:**
+
+- Toys, cards and posters that a player holds to the phone, with the game's own data saved on them.
+- Building the whole game before you own a tag, thanks to the pretend reader on every platform.
+
+**Better with something else:**
+
+- Cards or posters that only open or unlock something: a printed QR code read with GMCamera is cheaper.
+- Proof that a figure is genuine: anybody can buy chips with any id, so check valuable things on your own server.
+- A release soon: we have never read or written a real tag, so test with your own tags and phones first.
+
 ## What it does not do, on purpose
 
 Payment cards, identity documents, access and transport cards are **refused** before anything is read, and the game does not hear their id.
