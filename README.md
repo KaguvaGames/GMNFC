@@ -114,7 +114,7 @@ after the warning. Without a reader, press "Start the pretend reader" and hold p
   names and Core NFC is Apple's; they appear only to say what works. **GMNFC is not made or endorsed by any of them.**
 - **Rules it follows:** [Core NFC](https://developer.apple.com/documentation/corenfc), [Web NFC](https://developer.chrome.com/docs/capabilities/nfc),
   [Android NFC](https://developer.android.com/develop/connectivity/nfc), NXP's data sheet of the
-  [NTAG213/215/216](https://www.nxp.com/docs/en/data-sheet/NTAG213_215_216.pdf) (rev 3.2) for the lock bytes.
+  NTAG213/215/216 (rev 3.2) for the lock bytes.
 
 ## Files
 
