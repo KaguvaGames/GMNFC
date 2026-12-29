@@ -130,10 +130,10 @@ after the warning. Without a reader, press "Start the pretend reader" and hold p
 
 ## Support
 
-GMNFC is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMNFC is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licence
 
-Free to use, also in games you sell: see [LICENSE](LICENSE). Credit line: **Uses GMNFC by Kaguva Games**. Software of others:
+Free to use, also in games you sell: see [LICENSE](LICENSE). Credit line: **Uses GMNFC by Kaguva**. Software of others:
 [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt).

@@ -109,7 +109,7 @@ d = {
     "$GMExtension": "", "%Name": N, "androidactivityinject": None, "androidclassname": N,
     "androidcodeinjection": android.replace("\n", "\r\n"), "androidinject": None, "androidmanifestinject": None,
     "androidPermissions": ["android.permission.NFC"], "androidProps": True,
-    "androidsourcedir": "", "author": "Kaguva Games", "classname": N, "copyToTargets": NATIVE | HTML5,
+    "androidsourcedir": "", "author": "Kaguva", "classname": N, "copyToTargets": NATIVE | HTML5,
     "description": "NFC tags: read, write and lock NDEF messages on stickers, cards and figures. Android, iOS, Chrome on Android, USB readers on desktops, and a pretend reader.",
     "exportToGame": True, "extensionVersion": "1.0.0",
     "files": [file(N + ".ext", 4, NATIVE, funcs, [proxy("lib" + N + ".dylib", 1), proxy(N + ".dll", 6), proxy("lib" + N + ".so", 7)]),

@@ -11,7 +11,7 @@
   ],
   "androidProps": true,
   "androidsourcedir": "",
-  "author": "Kaguva Games",
+  "author": "Kaguva",
   "classname": "GMNFC",
   "copyToTargets": 238,
   "description": "NFC tags: read, write and lock NDEF messages on stickers, cards and figures. Android, iOS, Chrome on Android, USB readers on desktops, and a pretend reader.",
